@@ -1,0 +1,116 @@
+"""Needle detection: find the needle's angle within a dial.
+
+Strategy (classical CV, no training data):
+
+1. Threshold the image to a binary needle mask, restricted to an annulus
+   between ``inner_radius`` (excludes the central hub) and ``radius``.
+2. Sweep rays outward from the center at every angle and sum the masked pixels
+   along each ray. The ray with the strongest response points down the needle.
+
+The radial sweep recovers the full 0-360 degree direction, unlike a Hough line
+which is ambiguous modulo 180 degrees.
+
+Angles are returned in degrees, math convention (0 = east, CCW positive).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+
+@dataclass
+class NeedleReading:
+    angle: float  # degrees, math convention
+    confidence: float  # 0..1, fraction of the best ray covered by needle pixels
+
+
+def _to_gray(frame: np.ndarray) -> np.ndarray:
+    if frame.ndim == 3:
+        return cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    return frame
+
+
+def _annulus_mask(
+    shape: tuple[int, int], center: tuple[int, int], inner_radius: int, radius: int
+) -> np.ndarray:
+    mask = np.zeros(shape[:2], np.uint8)
+    cv2.circle(mask, center, radius, 255, -1)
+    cv2.circle(mask, center, inner_radius, 0, -1)
+    return mask
+
+
+def _binarize(blur: np.ndarray, invert: bool) -> np.ndarray:
+    flag = cv2.THRESH_BINARY_INV if invert else cv2.THRESH_BINARY
+    _, mask = cv2.threshold(blur, 0, 255, flag + cv2.THRESH_OTSU)
+    return mask
+
+
+def _needle_mask(blur: np.ndarray, polarity: str, annulus: np.ndarray) -> np.ndarray:
+    """Binary mask where needle pixels are 255, restricted to the annulus."""
+    if polarity == "dark":
+        chosen = _binarize(blur, invert=True)
+    elif polarity == "light":
+        chosen = _binarize(blur, invert=False)
+    else:  # auto: the needle is the sparse foreground within the annulus
+        dark = cv2.bitwise_and(_binarize(blur, invert=True), annulus)
+        light = cv2.bitwise_and(_binarize(blur, invert=False), annulus)
+        return dark if np.count_nonzero(dark) <= np.count_nonzero(light) else light
+    return cv2.bitwise_and(chosen, annulus)
+
+
+def _radial_argmax(
+    mask: np.ndarray,
+    center: tuple[int, int],
+    inner_radius: int,
+    radius: int,
+    angle_step: float,
+) -> tuple[float, float]:
+    """Return (angle_deg, coverage) of the strongest radial ray in ``mask``."""
+    cx, cy = center
+    height, width = mask.shape[:2]
+
+    angles_deg = np.arange(0.0, 360.0, angle_step)
+    angles = np.deg2rad(angles_deg)
+    radii = np.arange(inner_radius, radius, dtype=np.float64)
+
+    cos = np.cos(angles)[:, None]
+    sin = np.sin(angles)[:, None]
+    rr = radii[None, :]
+
+    # Image y grows downward, math angle is CCW positive -> subtract for y.
+    xs = np.clip((cx + rr * cos).astype(np.intp), 0, width - 1)
+    ys = np.clip((cy - rr * sin).astype(np.intp), 0, height - 1)
+
+    samples = mask[ys, xs]  # (n_angles, n_radii), values 0 or 255
+    response = samples.sum(axis=1)
+    best = int(np.argmax(response))
+
+    coverage = float(response[best]) / (len(radii) * 255.0) if len(radii) else 0.0
+    return float(angles_deg[best]), coverage
+
+
+def detect_needle_angle(
+    frame: np.ndarray,
+    center: tuple[int, int],
+    radius: int,
+    inner_radius: int,
+    polarity: str = "auto",
+    angle_step: float = 1.0,
+    min_confidence: float = 0.25,
+) -> NeedleReading | None:
+    """Detect the needle angle in ``frame``.
+
+    Returns a ``NeedleReading`` or ``None`` if no confident needle is found.
+    """
+    gray = _to_gray(frame)
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    annulus = _annulus_mask(gray.shape, center, inner_radius, radius)
+    mask = _needle_mask(blur, polarity, annulus)
+
+    angle, coverage = _radial_argmax(mask, center, inner_radius, radius, angle_step)
+    if coverage < min_confidence:
+        return None
+    return NeedleReading(angle=angle, confidence=coverage)
