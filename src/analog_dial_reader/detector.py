@@ -68,26 +68,40 @@ def _radial_argmax(
     radius: int,
     angle_step: float,
 ) -> tuple[float, float]:
-    """Return (angle_deg, coverage) of the strongest radial ray in ``mask``."""
+    """Return (angle_deg, coverage) of the strongest radial ray in ``mask``.
+
+    Sweeps a ray outward from the center at every angle and sums the needle
+    pixels along it; the angle with the most pixels is the needle direction.
+    """
     cx, cy = center
     height, width = mask.shape[:2]
 
-    angles_deg = np.arange(0.0, 360.0, angle_step)
+    # The two axes we sweep over: every candidate angle, and every radius step
+    # from the hub edge out to the rim (the annulus we sample along).
+    angles_deg = np.arange(0.0, 360.0, angle_step)  # (A,) directions to test
     angles = np.deg2rad(angles_deg)
-    radii = np.arange(inner_radius, radius, dtype=np.float64)
+    radii = np.arange(inner_radius, radius, dtype=np.float64)  # (R,) distances
 
-    cos = np.cos(angles)[:, None]
-    sin = np.sin(angles)[:, None]
-    rr = radii[None, :]
+    # Shape angles as a column (A, 1) and radii as a row (1, R) so they
+    # broadcast to an (A, R) grid covering every (angle, radius) pair at once.
+    cos = np.cos(angles)[:, None]  # (A, 1)
+    sin = np.sin(angles)[:, None]  # (A, 1)
+    rr = radii[None, :]  # (1, R)
 
-    # Image y grows downward, math angle is CCW positive -> subtract for y.
-    xs = np.clip((cx + rr * cos).astype(np.intp), 0, width - 1)
-    ys = np.clip((cy - rr * sin).astype(np.intp), 0, height - 1)
+    # Pixel coordinates of each sample point. Image y grows downward while the
+    # math angle is CCW positive, so subtract for y (keeps "up" = +90 deg).
+    # clip stops rays that reach the frame edge from indexing out of bounds.
+    xs = np.clip((cx + rr * cos).astype(np.intp), 0, width - 1)  # (A, R)
+    ys = np.clip((cy - rr * sin).astype(np.intp), 0, height - 1)  # (A, R)
 
-    samples = mask[ys, xs]  # (n_angles, n_radii), values 0 or 255
-    response = samples.sum(axis=1)
-    best = int(np.argmax(response))
+    # Read the mask at every sample, then total each ray. A ray running down
+    # the needle hits mostly 255s; a ray over empty dial sums to ~0.
+    samples = mask[ys, xs]  # (A, R), values 0 or 255
+    response = samples.sum(axis=1)  # (A,) total needle coverage per angle
+    best = int(np.argmax(response))  # strongest ray = needle direction
 
+    # Confidence: fraction of the winning ray covered by needle pixels, where
+    # len(radii) * 255 is the max possible (every sample a needle pixel).
     coverage = float(response[best]) / (len(radii) * 255.0) if len(radii) else 0.0
     return float(angles_deg[best]), coverage
 
