@@ -37,8 +37,11 @@ def _annulus_mask(
     shape: tuple[int, int], center: tuple[int, int], inner_radius: int, radius: int
 ) -> np.ndarray:
     mask = np.zeros(shape[:2], np.uint8)
-    cv2.circle(mask, center, radius, 255, -1)
-    cv2.circle(mask, center, inner_radius, 0, -1)
+    thickness = -1 # fill the circle instead of outlining it
+    white_fill = 255
+    cv2.circle(mask, center, radius, white_fill, thickness)
+    black_fill = 0
+    cv2.circle(mask, center, inner_radius, black_fill, thickness)
     return mask
 
 
