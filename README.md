@@ -44,7 +44,8 @@ browser only talks to its HTTP API. Open the URL and use the three tabs:
 
 The server starts even with no calibration file yet, so you can calibrate entirely
 from the browser. Key API endpoints: `GET /api/reading`, `GET|PUT /api/config`,
-`POST /api/calibrate`, `GET /api/stream?overlay=0|1` (MJPEG), `GET /api/health`.
+`POST /api/calibrate`, `GET /api/stream?overlay=0|1` (MJPEG), `GET /api/frame.jpg`
+(single snapshot, for freeze-and-click), `GET /api/health`.
 
 ## Usage (desktop / OpenCV windows)
 
@@ -83,6 +84,7 @@ Press `q` to quit.
 | `gauge.py`    | needle angle → gauge value (handles sweep direction)   |
 | `geometry.py` | point ↔ angle conversions                              |
 | `smoothing.py`| running-median temporal smoothing                      |
+| `config.py`   | `CalibrationConfig` schema + JSON load/save (data contract) |
 | `calibrate.py`| interactive calibration tool                           |
 | `overlay.py`  | draw ROI / ticks / needle / value                      |
 | `pipeline.py` | pure per-frame processing + config-from-points         |
