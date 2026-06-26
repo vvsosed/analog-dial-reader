@@ -1,4 +1,4 @@
-"""Command-line interface: ``dial-reader calibrate`` and ``dial-reader run``."""
+"""Command-line interface: ``calibrate``, ``run``, and ``serve`` subcommands."""
 
 from __future__ import annotations
 
@@ -24,6 +24,16 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--config", default=str(DEFAULT_CONFIG_PATH),
                      help="calibration file to load")
 
+    serve = sub.add_parser("serve", help="headless backend + web UI")
+    serve.add_argument("--config", default=str(DEFAULT_CONFIG_PATH),
+                       help="calibration file to load/save")
+    serve.add_argument("--device", type=int, default=None,
+                       help="override the V4L2 device index from the config")
+    serve.add_argument("--host", default="127.0.0.1",
+                       help="address to bind (default 127.0.0.1)")
+    serve.add_argument("--port", type=int, default=8000,
+                       help="port to bind (default 8000)")
+
     return parser
 
 
@@ -38,6 +48,15 @@ def main(argv: list[str] | None = None) -> None:
         from .app import run
 
         run(args.config)
+    elif args.command == "serve":
+        from .server.runner import serve
+
+        serve(
+            config=args.config,
+            host=args.host,
+            port=args.port,
+            device=args.device,
+        )
 
 
 if __name__ == "__main__":

@@ -2,8 +2,15 @@
 
 Read an analog pressure gauge from a V4L2 camera using classical computer vision
 (OpenCV + numpy). The needle is detected by a radial sweep and its angle is mapped
-to the gauge's value range. A live overlay window shows the detected needle and the
-current reading.
+to the gauge's value range.
+
+There are two ways to run it:
+
+- **`serve`** — a headless backend (camera + detection loop) with a web UI for
+  calibrating and watching the reading from a browser. Recommended, and the only
+  option if the camera machine has no display.
+- **`calibrate` / `run`** — the original desktop tools that open local OpenCV
+  windows. Useful for quick offline work on a machine with a display.
 
 ## Requirements
 
@@ -17,7 +24,29 @@ current reading.
 uv sync
 ```
 
-## Usage
+## Usage (web UI)
+
+```bash
+uv run dial-reader serve                       # http://127.0.0.1:8000
+uv run dial-reader serve --device 2 --port 8000
+uv run dial-reader serve --host 0.0.0.0        # reachable on the LAN
+```
+
+The server owns the camera and runs the detection loop on a background thread; the
+browser only talks to its HTTP API. Open the URL and use the three tabs:
+
+- **Live** — the annotated feed plus the current value, confidence, and a
+  live/stale indicator.
+- **Calibrate** — click the **center**, **min tick**, then **max tick** directly on
+  the feed, fill in the values/polarity/sweep form, and save. The new calibration is
+  applied immediately and persisted to `config/calibration.json`.
+- **Config** — view and edit the saved calibration field-by-field.
+
+The server starts even with no calibration file yet, so you can calibrate entirely
+from the browser. Key API endpoints: `GET /api/reading`, `GET|PUT /api/config`,
+`POST /api/calibrate`, `GET /api/stream?overlay=0|1` (MJPEG), `GET /api/health`.
+
+## Usage (desktop / OpenCV windows)
 
 ### 1. Calibrate (once)
 
@@ -56,8 +85,14 @@ Press `q` to quit.
 | `smoothing.py`| running-median temporal smoothing                      |
 | `calibrate.py`| interactive calibration tool                           |
 | `overlay.py`  | draw ROI / ticks / needle / value                      |
-| `app.py`      | live read loop                                         |
-| `cli.py`      | `calibrate` / `run` subcommands                        |
+| `pipeline.py` | pure per-frame processing + config-from-points         |
+| `app.py`      | live read loop (desktop window)                        |
+| `server/`     | FastAPI backend: capture thread, shared state, API, UI |
+| `cli.py`      | `calibrate` / `run` / `serve` subcommands              |
+
+The `serve` backend reuses the same pure core: a single daemon thread owns the
+camera and calls `pipeline.process_frame`, publishing the latest JPEG + reading into
+a thread-safe `GaugeState`; HTTP handlers only read that state.
 
 ## Development
 

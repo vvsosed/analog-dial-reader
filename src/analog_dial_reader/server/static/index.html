@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>analog dial reader</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>analog dial reader</h1>
+    <nav>
+      <button class="tab active" data-tab="live">Live</button>
+      <button class="tab" data-tab="calibrate">Calibrate</button>
+      <button class="tab" data-tab="config">Config</button>
+    </nav>
+    <span id="health" class="health">&middot;</span>
+  </header>
+
+  <!-- LIVE ------------------------------------------------------------ -->
+  <section id="live" class="panel active">
+    <div class="feed-wrap">
+      <img id="live-feed" alt="live feed" />
+    </div>
+    <div class="readout">
+      <div class="value" id="value">--</div>
+      <div class="meta">
+        <span id="confidence">confidence --</span>
+        <span id="stale" class="ok">live</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CALIBRATE ------------------------------------------------------- -->
+  <section id="calibrate" class="panel">
+    <p class="hint">
+      Click three points on the feed in order:
+      <b>1. center</b> &rarr; <b>2. min tick</b> &rarr; <b>3. max tick</b>.
+    </p>
+    <div class="feed-wrap">
+      <img id="cal-feed" alt="calibration feed" />
+      <svg id="cal-overlay" class="cal-overlay"></svg>
+    </div>
+    <div class="cal-points" id="cal-points">no points yet</div>
+    <button id="cal-reset" type="button">Reset points</button>
+
+    <form id="cal-form" class="form">
+      <label>min value <input type="number" step="any" name="min_value" required /></label>
+      <label>max value <input type="number" step="any" name="max_value" required /></label>
+      <label>inner radius <input type="number" name="inner_radius" placeholder="auto" /></label>
+      <label class="check">
+        <input type="checkbox" name="sweep_clockwise" checked /> sweeps clockwise
+      </label>
+      <label>polarity
+        <select name="needle_polarity">
+          <option value="auto">auto</option>
+          <option value="dark">dark</option>
+          <option value="light">light</option>
+        </select>
+      </label>
+      <label>device index <input type="number" name="device_index" value="2" /></label>
+      <label>smoothing window <input type="number" name="smoothing_window" value="5" min="1" /></label>
+      <button type="submit" id="cal-submit" disabled>Save calibration</button>
+    </form>
+    <div id="cal-status" class="status"></div>
+  </section>
+
+  <!-- CONFIG ---------------------------------------------------------- -->
+  <section id="config" class="panel">
+    <form id="cfg-form" class="form">
+      <label>center x <input type="number" name="center_x" /></label>
+      <label>center y <input type="number" name="center_y" /></label>
+      <label>radius <input type="number" name="radius" /></label>
+      <label>inner radius <input type="number" name="inner_radius" /></label>
+      <label>min angle <input type="number" step="any" name="min_angle" /></label>
+      <label>max angle <input type="number" step="any" name="max_angle" /></label>
+      <label>min value <input type="number" step="any" name="min_value" /></label>
+      <label>max value <input type="number" step="any" name="max_value" /></label>
+      <label class="check">
+        <input type="checkbox" name="sweep_clockwise" /> sweeps clockwise
+      </label>
+      <label>polarity
+        <select name="needle_polarity">
+          <option value="auto">auto</option>
+          <option value="dark">dark</option>
+          <option value="light">light</option>
+        </select>
+      </label>
+      <label>device index <input type="number" name="device_index" /></label>
+      <label>smoothing window <input type="number" name="smoothing_window" min="1" /></label>
+      <button type="submit">Save config</button>
+      <button type="button" id="cfg-reload">Reload</button>
+    </form>
+    <div id="cfg-status" class="status"></div>
+  </section>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

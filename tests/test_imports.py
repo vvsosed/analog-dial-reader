@@ -18,6 +18,12 @@ import pytest
         "analog_dial_reader.app",
         "analog_dial_reader.cli",
         "analog_dial_reader.__main__",
+        "analog_dial_reader.server.state",
+        "analog_dial_reader.server.capture",
+        "analog_dial_reader.server.schemas",
+        "analog_dial_reader.server.routes",
+        "analog_dial_reader.server.app_factory",
+        "analog_dial_reader.server.runner",
     ],
 )
 def test_module_imports(module):
