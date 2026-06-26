@@ -9,8 +9,10 @@ There are two ways to run it:
 - **`serve`** — a headless backend (camera + detection loop) with a web UI for
   calibrating and watching the reading from a browser. Recommended, and the only
   option if the camera machine has no display.
-- **`calibrate` / `run`** — the original desktop tools that open local OpenCV
-  windows. Useful for quick offline work on a machine with a display.
+- **`calibrate`** — the original desktop calibration tool; opens a local OpenCV
+  window, so it needs a display.
+- **`run`** — a text-mode live reading loop that prints the value to the terminal
+  (no GUI), handy for a quick headless check without the browser.
 
 ## Requirements
 
@@ -47,7 +49,7 @@ from the browser. Key API endpoints: `GET /api/reading`, `GET|PUT /api/config`,
 `POST /api/calibrate`, `GET /api/stream?overlay=0|1` (MJPEG), `GET /api/frame.jpg`
 (single snapshot, for freeze-and-click), `GET /api/health`.
 
-## Usage (desktop / OpenCV windows)
+## Usage (command-line tools)
 
 ### 1. Calibrate (once)
 
@@ -72,8 +74,9 @@ preview overlay opens so you can confirm it. Press `q` to finish.
 uv run dial-reader run
 ```
 
-A window shows the camera feed with the detected needle and value drawn on it.
-Press `q` to quit.
+Prints the reading to the terminal — a line only when it changes (the value to 2
+decimals, or the live/stale state), e.g. `value=3.42  angle=142.7°  conf=0.91  live`.
+No window. Press `Ctrl-C` to quit. (For a GUI, use `serve` and the web UI.)
 
 ## How it works
 
@@ -88,7 +91,7 @@ Press `q` to quit.
 | `calibrate.py`| interactive calibration tool                           |
 | `overlay.py`  | draw ROI / ticks / needle / value                      |
 | `pipeline.py` | pure per-frame processing + config-from-points         |
-| `app.py`      | live read loop (desktop window)                        |
+| `app.py`      | live read loop (text output to terminal)               |
 | `server/`     | FastAPI backend: capture thread, shared state, API, UI |
 | `cli.py`      | `calibrate` / `run` / `serve` subcommands              |
 

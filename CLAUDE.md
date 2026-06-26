@@ -14,7 +14,7 @@ uv run pytest tests/test_gauge.py::test_midpoint_angle_maps_to_mid_value  # sing
 uv run pytest -k radial                     # by keyword
 
 uv run dial-reader calibrate [--device N] [--config PATH]   # interactive calibration (cv2 window)
-uv run dial-reader run [--config PATH]                      # live reading window (cv2 window)
+uv run dial-reader run [--config PATH]                      # live reading (text output to terminal)
 uv run dial-reader serve [--config PATH] [--device N] [--host H] [--port P]  # headless backend + web UI (default 127.0.0.1:8000)
 ```
 
@@ -25,7 +25,7 @@ The console script `dial-reader` maps to `analog_dial_reader.cli:main`; `python 
 A classical-CV pipeline that reads an analog gauge from a V4L2 camera. The per-frame core — detect → map → smooth — lives in `pipeline.process_frame` (`detect_needle_angle()` → `GaugeModel.value()` → `ReadingSmoother.update()`), and two front-ends drive that same core:
 
 ```
-desktop (app.py):   V4L2Camera.read() → process_frame() → overlay.draw() → cv2.imshow
+desktop (app.py):   V4L2Camera.read() → process_frame() → print (text, on change)
 server  (server/):  capture thread: V4L2Camera.read() → process_frame() → cv2.imencode
                     → GaugeState (latest JPEG + immutable Reading) ← FastAPI handlers / browser UI
 ```
