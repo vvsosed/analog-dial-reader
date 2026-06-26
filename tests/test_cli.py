@@ -25,3 +25,21 @@ def test_calibrate_default_device():
 def test_subcommand_is_required():
     with pytest.raises(SystemExit):
         build_parser().parse_args([])
+
+
+def test_serve_defaults():
+    args = build_parser().parse_args(["serve"])
+    assert args.command == "serve"
+    assert args.host == "127.0.0.1"
+    assert args.port == 8000
+    assert args.device is None
+    assert args.config  # has a default path
+
+
+def test_serve_overrides():
+    args = build_parser().parse_args(
+        ["serve", "--device", "0", "--host", "0.0.0.0", "--port", "9000"]
+    )
+    assert args.device == 0
+    assert args.host == "0.0.0.0"
+    assert args.port == 9000

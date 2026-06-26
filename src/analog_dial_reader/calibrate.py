@@ -16,6 +16,7 @@ from .camera import V4L2Camera
 from .config import DEFAULT_CONFIG_PATH, CalibrationConfig
 from .detector import detect_needle_angle
 from .geometry import point_to_angle
+from .pipeline import config_from_points, default_inner_radius
 from . import overlay
 
 _WINDOW = "calibrate - click: center, min tick, max tick (r=reset, q=quit)"
@@ -90,26 +91,26 @@ def run_calibration(
 
     center, min_pt, max_pt = clicks
     radius = int(max(math.dist(center, min_pt), math.dist(center, max_pt)))
-    min_angle = point_to_angle(center, min_pt)
-    max_angle = point_to_angle(center, max_pt)
 
     print(f"\ncenter={center}  radius={radius}px")
-    print(f"min tick angle={min_angle:.1f}deg  max tick angle={max_angle:.1f}deg\n")
+    print(
+        f"min tick angle={point_to_angle(center, min_pt):.1f}deg  "
+        f"max tick angle={point_to_angle(center, max_pt):.1f}deg\n"
+    )
 
     min_value = _ask_float("min value (at min tick): ")
     max_value = _ask_float("max value (at max tick): ")
-    inner_radius = _ask_int("inner radius (hub exclusion)", max(8, int(radius * 0.12)))
+    inner_radius = _ask_int("inner radius (hub exclusion)", default_inner_radius(radius))
     sweep_clockwise = input("needle sweeps clockwise from min to max? [Y/n]: ").strip().lower() != "n"
     polarity = (input("needle polarity dark/light/auto [auto]: ").strip() or "auto").lower()
 
-    config = CalibrationConfig(
+    config = config_from_points(
         center=center,
-        radius=radius,
-        inner_radius=inner_radius,
-        min_angle=min_angle,
-        max_angle=max_angle,
+        min_tick=min_pt,
+        max_tick=max_pt,
         min_value=min_value,
         max_value=max_value,
+        inner_radius=inner_radius,
         sweep_clockwise=sweep_clockwise,
         device_index=device_index,
         needle_polarity=polarity,
