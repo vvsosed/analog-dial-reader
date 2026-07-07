@@ -31,6 +31,19 @@ class FakeWorker:
         self.reloads += 1
 
 
+class FakeMqttPublisher:
+    """Stands in for MqttPublisher: no socket, no broker; records lifecycle."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    def start(self) -> None:
+        self.started = True
+
+    def stop(self) -> None:
+        self.started = False
+
+
 def _config() -> CalibrationConfig:
     return CalibrationConfig(
         center=(320, 240), radius=160, inner_radius=20,
@@ -53,7 +66,9 @@ def _make_client(*, config: CalibrationConfig | None, tmp_path):
     )
     store = ConfigStore(config, tmp_path / "calibration.json")
     worker = FakeWorker()
-    app = create_app(gauge_state=state, config_store=store, worker=worker)
+    app = create_app(
+        gauge_state=state, config_store=store, worker=worker, mqtt_enabled=False,
+    )
     client = TestClient(app)
     return client, store, worker
 
@@ -165,3 +180,27 @@ def test_health(tmp_path):
     assert body["camera_open"] is True
     assert body["config_loaded"] is True
     assert body["frame_shape"] == [480, 640]
+
+
+def test_mqtt_publisher_started_and_stopped_by_lifespan(tmp_path):
+    state = GaugeState()
+    store = ConfigStore(None, tmp_path / "calibration.json")
+    publisher = FakeMqttPublisher()
+    app = create_app(
+        gauge_state=state, config_store=store, worker=FakeWorker(),
+        mqtt_publisher=publisher,
+    )
+    client = TestClient(app)
+    with client:
+        assert publisher.started is True
+    assert publisher.started is False
+
+
+def test_mqtt_disabled_means_no_publisher(tmp_path):
+    state = GaugeState()
+    store = ConfigStore(None, tmp_path / "calibration.json")
+    app = create_app(
+        gauge_state=state, config_store=store, worker=FakeWorker(),
+        mqtt_enabled=False,
+    )
+    assert app.state.mqtt_publisher is None
