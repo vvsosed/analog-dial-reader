@@ -35,6 +35,8 @@ class MqttPublisher:
         interval: float,
         client: Any | None = None,
     ) -> None:
+        if interval <= 0:
+            raise ValueError(f"interval must be positive, got {interval!r}")
         self._state = state
         self._host = host
         self._port = port

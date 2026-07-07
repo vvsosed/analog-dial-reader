@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--mqtt-port", type=int, default=1883,
                        help="MQTT broker port (default 1883)")
     serve.add_argument("--mqtt-topic", default="vacuum-pump/dial-reader/reading",
-                       help="MQTT publish topic")
+                       help="MQTT publish topic (default vacuum-pump/dial-reader/reading)")
     serve.add_argument("--mqtt-interval", type=float, default=1.0,
                        help="seconds between MQTT publishes (default 1.0)")
     serve.add_argument("--no-mqtt", dest="mqtt_enabled", action="store_false",

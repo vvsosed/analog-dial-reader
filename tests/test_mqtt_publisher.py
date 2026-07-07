@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import time
 
+import pytest
+
 from analog_dial_reader.server.mqtt_publisher import MqttPublisher
 from analog_dial_reader.server.state import GaugeState, Reading
 
@@ -121,3 +123,12 @@ def test_start_is_idempotent():
     publisher.stop()
 
     assert client.connect_calls == [("localhost", 1883)]
+
+
+@pytest.mark.parametrize("bad_interval", [0, -1.0])
+def test_rejects_non_positive_interval(bad_interval):
+    with pytest.raises(ValueError):
+        MqttPublisher(
+            _seeded_state(), host="localhost", port=1883,
+            topic=_TOPIC, interval=bad_interval, client=FakeMqttClient(),
+        )
