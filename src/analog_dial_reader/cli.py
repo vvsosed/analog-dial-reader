@@ -33,6 +33,16 @@ def build_parser() -> argparse.ArgumentParser:
                        help="address to bind (default 127.0.0.1)")
     serve.add_argument("--port", type=int, default=8000,
                        help="port to bind (default 8000)")
+    serve.add_argument("--mqtt-host", default="localhost",
+                       help="MQTT broker host (default localhost)")
+    serve.add_argument("--mqtt-port", type=int, default=1883,
+                       help="MQTT broker port (default 1883)")
+    serve.add_argument("--mqtt-topic", default="vacuum-pump/dial-reader/reading",
+                       help="MQTT publish topic (default vacuum-pump/dial-reader/reading)")
+    serve.add_argument("--mqtt-interval", type=float, default=1.0,
+                       help="seconds between MQTT publishes (default 1.0)")
+    serve.add_argument("--no-mqtt", dest="mqtt_enabled", action="store_false",
+                       default=True, help="disable MQTT publishing")
 
     return parser
 
@@ -56,6 +66,11 @@ def main(argv: list[str] | None = None) -> None:
             host=args.host,
             port=args.port,
             device=args.device,
+            mqtt_enabled=args.mqtt_enabled,
+            mqtt_host=args.mqtt_host,
+            mqtt_port=args.mqtt_port,
+            mqtt_topic=args.mqtt_topic,
+            mqtt_interval=args.mqtt_interval,
         )
 
 

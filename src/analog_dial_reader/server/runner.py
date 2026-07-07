@@ -13,6 +13,11 @@ def serve(
     host: str = "127.0.0.1",
     port: int = 8000,
     device: int | None = None,
+    mqtt_enabled: bool = True,
+    mqtt_host: str = "localhost",
+    mqtt_port: int = 1883,
+    mqtt_topic: str = "vacuum-pump/dial-reader/reading",
+    mqtt_interval: float = 1.0,
 ) -> None:
     """Run the headless backend + web UI.
 
@@ -23,5 +28,13 @@ def serve(
 
     from .app_factory import create_app
 
-    app = create_app(config_path=config, device_override=device)
+    app = create_app(
+        config_path=config,
+        device_override=device,
+        mqtt_enabled=mqtt_enabled,
+        mqtt_host=mqtt_host,
+        mqtt_port=mqtt_port,
+        mqtt_topic=mqtt_topic,
+        mqtt_interval=mqtt_interval,
+    )
     uvicorn.run(app, host=host, port=port)

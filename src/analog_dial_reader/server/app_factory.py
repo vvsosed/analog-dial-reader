@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ..config import DEFAULT_CONFIG_PATH
 from .capture import CaptureWorker
+from .mqtt_publisher import MqttPublisher
 from .routes import router
 from .state import ConfigStore, GaugeState
 
@@ -24,25 +25,46 @@ def create_app(
     gauge_state: GaugeState | None = None,
     config_store: ConfigStore | None = None,
     worker: object | None = None,
+    mqtt_publisher: object | None = None,
+    mqtt_enabled: bool = True,
+    mqtt_host: str = "localhost",
+    mqtt_port: int = 1883,
+    mqtt_topic: str = "vacuum-pump/dial-reader/reading",
+    mqtt_interval: float = 1.0,
 ) -> FastAPI:
-    """Build the app. The state/store/worker are injectable for testing so a
-    fake (cameraless) worker and a pre-seeded state can be supplied."""
+    """Build the app. The state/store/worker/mqtt_publisher are injectable
+    for testing so a fake (cameraless) worker, a pre-seeded state, and a fake
+    MQTT publisher can be supplied."""
     state = gauge_state or GaugeState()
     store = config_store or ConfigStore.from_path(config_path)
     cap = worker or CaptureWorker(state, store, device_override=device_override)
+    pub = mqtt_publisher
+    if pub is None and mqtt_enabled:
+        pub = MqttPublisher(
+            state,
+            host=mqtt_host,
+            port=mqtt_port,
+            topic=mqtt_topic,
+            interval=mqtt_interval,
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         cap.start()
+        if pub is not None:
+            pub.start()
         try:
             yield
         finally:
+            if pub is not None:
+                pub.stop()
             cap.stop()
 
     app = FastAPI(title="analog-dial-reader", lifespan=lifespan)
     app.state.gauge_state = state
     app.state.config_store = store
     app.state.worker = cap
+    app.state.mqtt_publisher = pub
 
     app.include_router(router)
 

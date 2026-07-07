@@ -43,3 +43,33 @@ def test_serve_overrides():
     assert args.device == 0
     assert args.host == "0.0.0.0"
     assert args.port == 9000
+
+
+def test_serve_mqtt_defaults():
+    args = build_parser().parse_args(["serve"])
+    assert args.mqtt_enabled is True
+    assert args.mqtt_host == "localhost"
+    assert args.mqtt_port == 1883
+    assert args.mqtt_topic == "vacuum-pump/dial-reader/reading"
+    assert args.mqtt_interval == 1.0
+
+
+def test_serve_no_mqtt_flag():
+    args = build_parser().parse_args(["serve", "--no-mqtt"])
+    assert args.mqtt_enabled is False
+
+
+def test_serve_mqtt_overrides():
+    args = build_parser().parse_args(
+        [
+            "serve",
+            "--mqtt-host", "broker.local",
+            "--mqtt-port", "8883",
+            "--mqtt-topic", "custom/topic",
+            "--mqtt-interval", "2.5",
+        ]
+    )
+    assert args.mqtt_host == "broker.local"
+    assert args.mqtt_port == 8883
+    assert args.mqtt_topic == "custom/topic"
+    assert args.mqtt_interval == 2.5
