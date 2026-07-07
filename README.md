@@ -78,6 +78,23 @@ Prints the reading to the terminal — a line only when it changes (the value to
 decimals, or the live/stale state), e.g. `value=3.42  angle=142.7°  conf=0.91  live`.
 No window. Press `Ctrl-C` to quit. (For a GUI, use `serve` and the web UI.)
 
+## MQTT publishing
+
+While running `serve`, the backend also publishes the live reading to the
+local MQTT broker every `--mqtt-interval` seconds (default 1.0s):
+
+- **Topic:** `vacuum-pump/dial-reader/reading` (override with `--mqtt-topic`)
+- **Payload:** JSON, the same shape as `GET /api/reading` — `value`, `angle`,
+  `confidence`, `stale`, `timestamp`, `frame_seq`.
+- **QoS 0, retained** — a subscriber connecting later immediately gets the
+  last published reading instead of waiting for the next tick.
+- **Broker:** `localhost:1883` by default (`--mqtt-host`/`--mqtt-port`);
+  disable entirely with `--no-mqtt`.
+
+If the broker is unreachable at startup or drops mid-run, the camera and
+HTTP API are unaffected — publishing is skipped (not queued) until the
+connection comes back on its own.
+
 ## How it works
 
 | Module        | Responsibility                                         |
@@ -93,6 +110,7 @@ No window. Press `Ctrl-C` to quit. (For a GUI, use `serve` and the web UI.)
 | `pipeline.py` | pure per-frame processing + config-from-points         |
 | `app.py`      | live read loop (text output to terminal)               |
 | `server/`     | FastAPI backend: capture thread, shared state, API, UI |
+| `server/mqtt_publisher.py` | timer-driven MQTT publish of the latest reading |
 | `cli.py`      | `calibrate` / `run` / `serve` subcommands              |
 
 The `serve` backend reuses the same pure core: a single daemon thread owns the
