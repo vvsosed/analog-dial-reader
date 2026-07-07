@@ -24,6 +24,7 @@ import pytest
         "analog_dial_reader.server.routes",
         "analog_dial_reader.server.app_factory",
         "analog_dial_reader.server.runner",
+        "analog_dial_reader.server.mqtt_publisher",
     ],
 )
 def test_module_imports(module):

@@ -1,0 +1,123 @@
+"""Unit tests for MqttPublisher: publish cadence, connection-state skip,
+start/stop lifecycle — all against a fake client, no real socket or broker."""
+
+from __future__ import annotations
+
+import json
+import time
+
+from analog_dial_reader.server.mqtt_publisher import MqttPublisher
+from analog_dial_reader.server.state import GaugeState, Reading
+
+_TOPIC = "vacuum-pump/dial-reader/reading"
+
+
+class FakeMqttClient:
+    """Stands in for paho.mqtt.client.Client: no socket, no real broker."""
+
+    def __init__(self, *, connected: bool = True) -> None:
+        self.connected = connected
+        self.connect_calls: list[tuple[str, int]] = []
+        self.publish_calls: list[tuple[str, str, int, bool]] = []
+        self.loop_started = False
+        self.loop_stopped = False
+        self.disconnected = False
+
+    def connect_async(self, host: str, port: int) -> None:
+        self.connect_calls.append((host, port))
+
+    def loop_start(self) -> None:
+        self.loop_started = True
+
+    def loop_stop(self) -> None:
+        self.loop_stopped = True
+
+    def disconnect(self) -> None:
+        self.disconnected = True
+
+    def is_connected(self) -> bool:
+        return self.connected
+
+    def publish(self, topic: str, payload: str, qos: int = 0, retain: bool = False) -> None:
+        self.publish_calls.append((topic, payload, qos, retain))
+
+
+def _seeded_state() -> GaugeState:
+    state = GaugeState()
+    state.publish(
+        reading=Reading(
+            value=4.2, angle=130.0, confidence=0.7, stale=False,
+            timestamp=1.0, frame_seq=3,
+        ),
+        jpeg=b"\xff\xd8rawjpeg\xff\xd9",
+        overlay_jpeg=None,
+        shape=(480, 640),
+    )
+    return state
+
+
+def test_publishes_reading_at_each_tick():
+    client = FakeMqttClient(connected=True)
+    publisher = MqttPublisher(
+        _seeded_state(), host="localhost", port=1883,
+        topic=_TOPIC, interval=0.02, client=client,
+    )
+    publisher.start()
+    time.sleep(0.15)
+    publisher.stop()
+
+    assert client.connect_calls == [("localhost", 1883)]
+    assert client.loop_started is True
+    assert len(client.publish_calls) >= 2  # ~7 ticks expected in 0.15s at 0.02s interval
+
+    topic, payload, qos, retain = client.publish_calls[0]
+    assert topic == _TOPIC
+    assert qos == 0
+    assert retain is True
+    body = json.loads(payload)
+    assert body["value"] == 4.2
+    assert body["angle"] == 130.0
+    assert body["confidence"] == 0.7
+    assert body["stale"] is False
+    assert body["frame_seq"] == 3
+
+
+def test_skips_publish_when_disconnected():
+    client = FakeMqttClient(connected=False)
+    publisher = MqttPublisher(
+        _seeded_state(), host="localhost", port=1883,
+        topic=_TOPIC, interval=0.02, client=client,
+    )
+    publisher.start()
+    time.sleep(0.1)
+    publisher.stop()
+
+    assert client.publish_calls == []
+
+
+def test_stop_tears_down_client():
+    client = FakeMqttClient(connected=True)
+    publisher = MqttPublisher(
+        _seeded_state(), host="localhost", port=1883,
+        topic=_TOPIC, interval=0.02, client=client,
+    )
+    publisher.start()
+    time.sleep(0.05)
+    publisher.stop()
+
+    assert client.loop_stopped is True
+    assert client.disconnected is True
+
+
+def test_start_is_idempotent():
+    client = FakeMqttClient(connected=True)
+    publisher = MqttPublisher(
+        _seeded_state(), host="localhost", port=1883,
+        topic=_TOPIC, interval=0.02, client=client,
+    )
+    publisher.start()
+    publisher.start()  # second call must not spawn a second thread/connection
+    time.sleep(0.05)
+    publisher.stop()
+
+    assert client.connect_calls == [("localhost", 1883)]
