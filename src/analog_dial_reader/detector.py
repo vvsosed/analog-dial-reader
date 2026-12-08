@@ -24,7 +24,6 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-
 # How far either side of the strongest ray the needle's response is looked at
 # when refining the angle. A needle is only a few degrees wide even at the hub.
 _PEAK_HALF_WIDTH_DEG = 5.0
