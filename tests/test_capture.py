@@ -115,3 +115,37 @@ def test_reading_goes_stale_when_the_new_device_cannot_be_opened(state, tmp_path
         assert worker.camera_open is False
     finally:
         worker.stop()
+
+
+def _endless_camera(device_index: int) -> FakeCamera:
+    return FakeCamera(device_index, unplug_after=None)
+
+
+def test_overlay_stream_shows_the_plain_frame_before_calibration(state, tmp_path):
+    # The Live tab watches the overlay stream. Without a calibration there is
+    # nothing to draw, but the viewer must still see the camera.
+    store = ConfigStore(None, tmp_path / "calibration.json")
+    worker = CaptureWorker(
+        state, store, device_override=_WORKING_DEVICE, camera_factory=_endless_camera
+    )
+    state.add_overlay_viewer()
+    worker.start()
+    try:
+        assert _wait_until(lambda: state.latest_jpeg(overlay=True) is not None)
+        # Every frame from the fake camera is the same image, so "the plain
+        # frame" is a byte-for-byte comparison.
+        assert state.latest_jpeg(overlay=True) == state.latest_jpeg(overlay=False)
+    finally:
+        worker.stop()
+
+
+def test_overlay_stream_is_annotated_once_calibrated(state, tmp_path):
+    store = ConfigStore(_config(), tmp_path / "calibration.json")
+    worker = CaptureWorker(state, store, camera_factory=_endless_camera)
+    state.add_overlay_viewer()
+    worker.start()
+    try:
+        assert _wait_until(lambda: state.latest_jpeg(overlay=True) is not None)
+        assert state.latest_jpeg(overlay=True) != state.latest_jpeg(overlay=False)
+    finally:
+        worker.stop()
