@@ -8,12 +8,15 @@ per-request copy costs.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ..config import CalibrationConfig
+from ..config import CalibrationConfig, ConfigError
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,20 @@ class GaugeState:
             self._seq = reading.frame_seq
             self._new_frame.notify_all()
 
+    def mark_stale(self) -> None:
+        """Flag the current reading as stale because no frames are arriving.
+
+        The result has the same shape as a frame without a confident needle:
+        the last value is carried forward, angle and confidence are dropped.
+        ``timestamp`` and ``frame_seq`` are kept, so they still say when the
+        gauge was last actually seen. Stream waiters are not woken -- there is
+        no new frame to show.
+        """
+        with self._lock:
+            self._reading = replace(
+                self._reading, angle=None, confidence=None, stale=True
+            )
+
     def latest_reading(self) -> Reading:
         with self._lock:
             return self._reading
@@ -112,11 +129,19 @@ class ConfigStore:
 
     @classmethod
     def from_path(cls, path: str | Path) -> "ConfigStore":
-        """Load the config at ``path`` if present, else start empty."""
+        """Load the config at ``path`` if present and usable, else start empty.
+
+        An unusable file must not keep the server from starting: the web UI is
+        how the gauge gets recalibrated. The file is left untouched until a new
+        calibration overwrites it.
+        """
         path = Path(path)
         try:
             config = CalibrationConfig.load(path)
         except FileNotFoundError:
+            config = None
+        except ConfigError as exc:
+            _log.warning("ignoring unusable calibration, starting uncalibrated: %s", exc)
             config = None
         return cls(config, path)
 

@@ -13,7 +13,12 @@ from pathlib import Path
 import cv2
 
 from .camera import V4L2Camera
-from .config import DEFAULT_CONFIG_PATH, CalibrationConfig
+from .config import (
+    DEFAULT_CONFIG_PATH,
+    NEEDLE_POLARITIES,
+    CalibrationConfig,
+    ConfigError,
+)
 from .detector import detect_needle_angle
 from .geometry import point_to_angle
 from .pipeline import config_from_points, default_inner_radius
@@ -75,6 +80,16 @@ def _ask_int(prompt: str, default: int) -> int:
         return default
 
 
+def _ask_polarity() -> str:
+    while True:
+        answer = input("needle polarity dark/light/auto [auto]: ").strip().lower()
+        if not answer:
+            return "auto"
+        if answer in NEEDLE_POLARITIES:
+            return answer
+        print("  please enter dark, light or auto")
+
+
 def run_calibration(
     config_path: str | Path = DEFAULT_CONFIG_PATH, device_index: int = 2
 ) -> CalibrationConfig | None:
@@ -102,19 +117,23 @@ def run_calibration(
     max_value = _ask_float("max value (at max tick): ")
     inner_radius = _ask_int("inner radius (hub exclusion)", default_inner_radius(radius))
     sweep_clockwise = input("needle sweeps clockwise from min to max? [Y/n]: ").strip().lower() != "n"
-    polarity = (input("needle polarity dark/light/auto [auto]: ").strip() or "auto").lower()
+    polarity = _ask_polarity()
 
-    config = config_from_points(
-        center=center,
-        min_tick=min_pt,
-        max_tick=max_pt,
-        min_value=min_value,
-        max_value=max_value,
-        inner_radius=inner_radius,
-        sweep_clockwise=sweep_clockwise,
-        device_index=device_index,
-        needle_polarity=polarity,
-    )
+    try:
+        config = config_from_points(
+            center=center,
+            min_tick=min_pt,
+            max_tick=max_pt,
+            min_value=min_value,
+            max_value=max_value,
+            inner_radius=inner_radius,
+            sweep_clockwise=sweep_clockwise,
+            device_index=device_index,
+            needle_polarity=polarity,
+        )
+    except ConfigError as exc:
+        print(f"\ncalibration rejected, nothing saved: {exc}")
+        return None
     config.save(config_path)
     print(f"\nsaved calibration to {config_path}")
 

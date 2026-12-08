@@ -9,6 +9,7 @@ single-consumer ``cv2.VideoCapture`` race-free.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 
 import cv2
 
@@ -34,10 +35,13 @@ class CaptureWorker:
         config_store: ConfigStore,
         *,
         device_override: int | None = None,
+        camera_factory: Callable[[int], V4L2Camera] = V4L2Camera,
     ) -> None:
         self._state = state
         self._store = config_store
         self._device_override = device_override
+        # Injectable so the loop can be tested against a fake camera.
+        self._camera_factory = camera_factory
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._reload = threading.Event()
@@ -121,7 +125,7 @@ class CaptureWorker:
                 try:
                     frame = cam.read()
                 except CameraError:
-                    self._camera_open = False
+                    self._camera_lost()
                     cam.release()
                     cam = None
                     self._stop.wait(_RETRY_SECONDS)
@@ -179,12 +183,19 @@ class CaptureWorker:
         if cam is not None:
             cam.release()
         try:
-            new_cam = V4L2Camera(device).open()
+            new_cam = self._camera_factory(device).open()
         except CameraError:
-            self._camera_open = False
+            self._camera_lost()
             return None
         self._camera_open = True
         return new_cam
+
+    def _camera_lost(self) -> None:
+        """No frames are arriving: say so, rather than leaving the last reading
+        looking live to ``/api/reading`` and the MQTT publisher."""
+        self._camera_open = False
+        self._fps = 0.0
+        self._state.mark_stale()
 
 
 def _encode(frame) -> bytes:

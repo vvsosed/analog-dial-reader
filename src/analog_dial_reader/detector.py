@@ -3,7 +3,9 @@
 Strategy (classical CV, no training data):
 
 1. Threshold the image to a binary needle mask, restricted to an annulus
-   between ``inner_radius`` (excludes the central hub) and ``radius``.
+   between ``inner_radius`` (excludes the central hub) and ``radius``. The
+   threshold level is derived from the annulus pixels alone, so whatever
+   surrounds the dial in the frame has no say in it.
 2. Sweep rays outward from the center at every angle and sum the masked pixels
    along each ray. The ray with the strongest response points down the needle.
 
@@ -45,21 +47,36 @@ def _annulus_mask(
     return mask
 
 
-def _binarize(blur: np.ndarray, invert: bool) -> np.ndarray:
+def _otsu_level(blur: np.ndarray, annulus: np.ndarray) -> float:
+    """Otsu threshold level computed from the annulus pixels only.
+
+    The rest of the frame (wall, bezel, glare) is not part of what we read, so
+    it must not influence where needle and face are separated: a large bright
+    or dark area outside the dial would otherwise drag the level away from it.
+    """
+    pixels = blur[annulus > 0]
+    if pixels.size == 0:
+        return 0.0
+    level, _ = cv2.threshold(pixels, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return float(level)
+
+
+def _binarize(blur: np.ndarray, level: float, invert: bool) -> np.ndarray:
     flag = cv2.THRESH_BINARY_INV if invert else cv2.THRESH_BINARY
-    _, mask = cv2.threshold(blur, 0, 255, flag + cv2.THRESH_OTSU)
+    _, mask = cv2.threshold(blur, level, 255, flag)
     return mask
 
 
 def _needle_mask(blur: np.ndarray, polarity: str, annulus: np.ndarray) -> np.ndarray:
     """Binary mask where needle pixels are 255, restricted to the annulus."""
+    level = _otsu_level(blur, annulus)
     if polarity == "dark":
-        chosen = _binarize(blur, invert=True)
+        chosen = _binarize(blur, level, invert=True)
     elif polarity == "light":
-        chosen = _binarize(blur, invert=False)
+        chosen = _binarize(blur, level, invert=False)
     else:  # auto: the needle is the sparse foreground within the annulus
-        dark = cv2.bitwise_and(_binarize(blur, invert=True), annulus)
-        light = cv2.bitwise_and(_binarize(blur, invert=False), annulus)
+        dark = cv2.bitwise_and(_binarize(blur, level, invert=True), annulus)
+        light = cv2.bitwise_and(_binarize(blur, level, invert=False), annulus)
         return dark if np.count_nonzero(dark) <= np.count_nonzero(light) else light
     return cv2.bitwise_and(chosen, annulus)
 

@@ -49,6 +49,10 @@ from the browser. Key API endpoints: `GET /api/reading`, `GET|PUT /api/config`,
 `POST /api/calibrate`, `GET /api/stream?overlay=0|1` (MJPEG), `GET /api/frame.jpg`
 (single snapshot, for freeze-and-click), `GET /api/health`.
 
+A reading carries `stale: true` whenever it is not a fresh measurement — the needle
+was not found in the latest frame, or the camera stopped delivering frames. The last
+value is kept; `timestamp` tells when the gauge was last actually seen.
+
 ## Usage (command-line tools)
 
 ### 1. Calibrate (once)
