@@ -4,7 +4,6 @@ These exercise the route wiring with a fake, cameraless capture worker and a
 pre-seeded shared state, so no real device or display is needed.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
 from analog_dial_reader.config import CalibrationConfig

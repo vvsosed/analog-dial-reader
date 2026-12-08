@@ -29,7 +29,7 @@ def synthetic_gauge(
 
     cx, cy = center
     rad = np.deg2rad(angle_deg)
-    tip = (int(round(cx + length * np.cos(rad))), int(round(cy - length * np.sin(rad))))
+    tip = (round(cx + length * np.cos(rad)), round(cy - length * np.sin(rad)))
     cv2.line(img, center, tip, color, thickness)
     cv2.circle(img, center, 8, color, -1)  # central hub
     return img

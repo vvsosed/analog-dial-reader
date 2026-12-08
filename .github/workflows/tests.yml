@@ -14,6 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The ruleset on main requires the check named "pytest": renaming this job
+  # means updating that rule as well.
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,6 +28,9 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check
 
       - name: Run tests
         run: uv run pytest

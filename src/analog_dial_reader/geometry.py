@@ -25,4 +25,4 @@ def angle_to_point(
     rad = math.radians(angle_deg)
     x = cx + radius * math.cos(rad)
     y = cy - radius * math.sin(rad)
-    return int(round(x)), int(round(y))
+    return round(x), round(y)

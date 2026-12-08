@@ -32,7 +32,7 @@ class ConfigSchema(BaseModel):
     smoothing_window: int = Field(ge=1, default=5)
 
     @classmethod
-    def from_config(cls, config: CalibrationConfig) -> "ConfigSchema":
+    def from_config(cls, config: CalibrationConfig) -> ConfigSchema:
         return cls(
             center=config.center,
             radius=config.radius,
@@ -115,7 +115,7 @@ class ReadingSchema(BaseModel):
     frame_seq: int
 
     @classmethod
-    def from_reading(cls, reading: Reading) -> "ReadingSchema":
+    def from_reading(cls, reading: Reading) -> ReadingSchema:
         return cls(
             value=reading.value,
             angle=reading.angle,

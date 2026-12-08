@@ -23,7 +23,7 @@ class GaugeModel:
     sweep_clockwise: bool
 
     @classmethod
-    def from_config(cls, config: CalibrationConfig) -> "GaugeModel":
+    def from_config(cls, config: CalibrationConfig) -> GaugeModel:
         return cls(
             min_angle=config.min_angle,
             max_angle=config.max_angle,

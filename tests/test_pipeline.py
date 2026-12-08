@@ -1,6 +1,5 @@
 """Tests for the pure pipeline core shared by the desktop tools and the server."""
 
-import math
 
 import numpy as np
 import pytest
@@ -17,7 +16,6 @@ from analog_dial_reader.pipeline import (
 from analog_dial_reader.smoothing import ReadingSmoother
 
 from .synthetic import angular_diff, synthetic_gauge
-
 
 # --- config_from_points ---------------------------------------------------
 
