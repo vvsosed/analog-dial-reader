@@ -80,3 +80,31 @@ def test_bright_surroundings_do_not_skew_the_threshold(polarity):
 
     assert reading is not None
     assert angular_diff(reading.angle, 90.0) <= TOLERANCE_DEG
+
+
+# Needles drawn from the centre to an exact pixel, so the true angle follows
+# from the two end points alone: atan2(pixels up, pixels right).
+SUB_DEGREE_CASES = [
+    # tip (x, y)   true angle
+    ((204, 50), 88.4725),  # 150 up, 4 right
+    ((350, 196), 1.5275),  # 150 right, 4 up
+    ((350, 204), 358.4725),  # 150 right, 4 down: just below the 0/360 seam
+    ((50, 196), 178.4725),  # 150 left, 4 up
+    ((196, 350), 268.4725),  # 150 down, 4 left
+    ((306, 96), 44.4543),  # 106 right, 104 up
+]
+
+
+@pytest.mark.parametrize("tip, true_angle", SUB_DEGREE_CASES)
+def test_resolves_the_angle_below_one_degree(tip, true_angle):
+    img = np.full((400, 400, 3), 230, np.uint8)
+    cv2.line(img, CENTER, tip, (20, 20, 20), 4)
+    cv2.circle(img, CENTER, 8, (20, 20, 20), -1)  # hub
+
+    reading = detect_needle_angle(
+        img, center=CENTER, radius=RADIUS, inner_radius=INNER, polarity="dark"
+    )
+
+    assert reading is not None
+    assert 0.0 <= reading.angle < 360.0
+    assert angular_diff(reading.angle, true_angle) <= 0.3
