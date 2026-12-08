@@ -30,6 +30,15 @@ class Reading:
     timestamp: float
     frame_seq: int
 
+    def as_stale(self) -> Reading:
+        """This reading once nothing is measuring it any more.
+
+        Same shape as a frame without a confident needle: the value is carried
+        forward, angle and confidence are dropped. ``timestamp`` and
+        ``frame_seq`` are kept, so they still say when the gauge was last seen.
+        """
+        return replace(self, angle=None, confidence=None, stale=True)
+
 
 _EMPTY_READING = Reading(
     value=None, angle=None, confidence=None, stale=True, timestamp=0.0, frame_seq=0
@@ -69,18 +78,12 @@ class GaugeState:
             self._new_frame.notify_all()
 
     def mark_stale(self) -> None:
-        """Flag the current reading as stale because no frames are arriving.
-
-        The result has the same shape as a frame without a confident needle:
-        the last value is carried forward, angle and confidence are dropped.
-        ``timestamp`` and ``frame_seq`` are kept, so they still say when the
-        gauge was last actually seen. Stream waiters are not woken -- there is
-        no new frame to show.
+        """Flag the current reading as stale because no frames are arriving
+        (see :meth:`Reading.as_stale`). Stream waiters are not woken -- there
+        is no new frame to show.
         """
         with self._lock:
-            self._reading = replace(
-                self._reading, angle=None, confidence=None, stale=True
-            )
+            self._reading = self._reading.as_stale()
 
     def latest_reading(self) -> Reading:
         with self._lock:
