@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
+from ..config import ConfigError
 from ..pipeline import config_from_points
 from .capture import CaptureWorker
 from .schemas import (
@@ -59,7 +60,10 @@ def put_config(request: Request, update: ConfigUpdate) -> ConfigSchema:
         raise HTTPException(
             status_code=409, detail="no calibration to update; calibrate first"
         )
-    updated = update.apply_to(current)
+    try:
+        updated = update.apply_to(current)
+    except ConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     store.set(updated)
     _worker(request).reload_config()
     return ConfigSchema.from_config(updated)
@@ -67,18 +71,21 @@ def put_config(request: Request, update: ConfigUpdate) -> ConfigSchema:
 
 @router.post("/calibrate", response_model=ConfigSchema)
 def post_calibrate(request: Request, req: CalibratePointsRequest) -> ConfigSchema:
-    config = config_from_points(
-        center=req.center,
-        min_tick=req.min_tick,
-        max_tick=req.max_tick,
-        min_value=req.min_value,
-        max_value=req.max_value,
-        inner_radius=req.inner_radius,
-        sweep_clockwise=req.sweep_clockwise,
-        device_index=req.device_index,
-        needle_polarity=req.needle_polarity,
-        smoothing_window=req.smoothing_window,
-    )
+    try:
+        config = config_from_points(
+            center=req.center,
+            min_tick=req.min_tick,
+            max_tick=req.max_tick,
+            min_value=req.min_value,
+            max_value=req.max_value,
+            inner_radius=req.inner_radius,
+            sweep_clockwise=req.sweep_clockwise,
+            device_index=req.device_index,
+            needle_polarity=req.needle_polarity,
+            smoothing_window=req.smoothing_window,
+        )
+    except ConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     store = _store(request)
     store.set(config)
     _worker(request).reload_config()

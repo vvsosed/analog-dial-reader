@@ -155,6 +155,32 @@ def test_calibrate_rejects_bad_polarity(tmp_path):
     assert resp.status_code == 422
 
 
+def test_calibrate_rejects_coincident_points_without_saving(tmp_path):
+    client, store, worker = _make_client(config=None, tmp_path=tmp_path)
+    with client:
+        resp = client.post(
+            "/api/calibrate",
+            json={
+                "center": [200, 200], "min_tick": [200, 200], "max_tick": [200, 200],
+                "min_value": 0.0, "max_value": 100.0,
+            },
+        )
+    assert resp.status_code == 422
+    assert store.get() is None
+    assert not store.path.exists()  # nothing unusable was persisted
+    assert worker.reloads == 0
+
+
+def test_config_put_rejects_inner_radius_beyond_radius(tmp_path):
+    client, store, worker = _make_client(config=_config(), tmp_path=tmp_path)
+    with client:
+        resp = client.put("/api/config", json={"inner_radius": 500})  # radius is 160
+    assert resp.status_code == 422
+    assert store.get().inner_radius == 20  # unchanged
+    assert not store.path.exists()
+    assert worker.reloads == 0
+
+
 def test_frame_jpg_returns_bytes(tmp_path):
     client, _, _ = _make_client(config=_config(), tmp_path=tmp_path)
     with client:

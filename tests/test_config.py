@@ -1,8 +1,11 @@
 """Tests for CalibrationConfig save/load."""
 
+import json
+from dataclasses import asdict, replace
+
 import pytest
 
-from analog_dial_reader.config import CalibrationConfig
+from analog_dial_reader.config import CalibrationConfig, ConfigError
 
 
 def make_config() -> CalibrationConfig:
@@ -73,3 +76,44 @@ def test_defaults():
     assert config.device_index == 2
     assert config.needle_polarity == "auto"
     assert config.smoothing_window == 5
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("radius", 0),  # e.g. all three calibration clicks on one pixel
+        ("inner_radius", -1),
+        ("inner_radius", 200),  # hub exclusion as large as the dial: nothing left to read
+        ("needle_polarity", "drak"),
+        ("smoothing_window", 0),
+        ("device_index", -1),
+    ],
+)
+def test_invalid_value_is_rejected(field, value):
+    with pytest.raises(ConfigError, match=field):
+        replace(make_config(), **{field: value})
+
+
+def _valid_fields() -> dict:
+    return asdict(make_config())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{ not json",  # truncated write or hand-edit typo
+        "[1, 2, 3]",  # valid JSON, wrong shape
+        json.dumps({"center": [1, 2], "radius": 5}),  # fields missing
+        json.dumps({**_valid_fields(), "mystery_field": 1}),  # unknown field
+        json.dumps({**_valid_fields(), "radius": "wide"}),  # wrong type
+        json.dumps({**_valid_fields(), "radius": 0}),  # right shape, unusable value
+    ],
+    ids=["not-json", "wrong-shape", "missing-fields", "unknown-field", "wrong-type",
+         "invalid-value"],
+)
+def test_load_unusable_file_raises_config_error(tmp_path, text):
+    path = tmp_path / "calibration.json"
+    path.write_text(text)
+
+    with pytest.raises(ConfigError):
+        CalibrationConfig.load(path)

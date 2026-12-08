@@ -1,5 +1,6 @@
 """Tests for needle detection against synthetic gauge images."""
 
+import cv2
 import numpy as np
 import pytest
 
@@ -61,3 +62,21 @@ def test_blank_face_returns_none():
         img, center=CENTER, radius=RADIUS, inner_radius=INNER, polarity="dark"
     )
     assert reading is None
+
+
+@pytest.mark.parametrize("polarity", ["dark", "auto"])
+def test_bright_surroundings_do_not_skew_the_threshold(polarity):
+    # A mid-grey face with a dark needle, in a frame that is mostly far brighter
+    # than the dial. Everything outside the annulus must be irrelevant to which
+    # pixels count as needle.
+    center = (320, 240)
+    img = np.full((480, 640, 3), 250, np.uint8)  # bright surroundings
+    cv2.circle(img, center, 110, (110, 110, 110), -1)  # mid-grey dial face
+    cv2.line(img, center, (320, 150), (30, 30, 30), 4)  # needle straight up
+
+    reading = detect_needle_angle(
+        img, center=center, radius=100, inner_radius=12, polarity=polarity
+    )
+
+    assert reading is not None
+    assert angular_diff(reading.angle, 90.0) <= TOLERANCE_DEG

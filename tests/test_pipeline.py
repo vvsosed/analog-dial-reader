@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from analog_dial_reader.config import CalibrationConfig
+from analog_dial_reader.config import CalibrationConfig, ConfigError
 from analog_dial_reader.gauge import GaugeModel
 from analog_dial_reader.geometry import point_to_angle
 from analog_dial_reader.pipeline import (
@@ -70,6 +70,18 @@ def test_inner_radius_explicit_is_kept():
         inner_radius=33,
     )
     assert config.inner_radius == 33
+
+
+def test_coincident_points_are_rejected():
+    # All three clicks on one pixel: no radius, no angles -- not a gauge.
+    with pytest.raises(ConfigError):
+        config_from_points(
+            center=(200, 200),
+            min_tick=(200, 200),
+            max_tick=(200, 200),
+            min_value=0.0,
+            max_value=10.0,
+        )
 
 
 def test_default_inner_radius_floor():

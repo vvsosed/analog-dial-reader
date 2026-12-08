@@ -84,7 +84,8 @@ def config_from_points(
 
     ``radius`` is the larger of the center->min and center->max distances; the
     tick angles come from ``point_to_angle``. When ``inner_radius`` is None it
-    falls back to :func:`default_inner_radius`.
+    falls back to :func:`default_inner_radius`. Raises ``ConfigError`` when the
+    points do not describe a readable gauge (e.g. they coincide).
     """
     center = (int(center[0]), int(center[1]))
     radius = int(max(math.dist(center, min_tick), math.dist(center, max_tick)))
