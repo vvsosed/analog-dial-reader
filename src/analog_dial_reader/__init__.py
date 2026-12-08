@@ -4,4 +4,4 @@ Classical computer-vision pipeline: detect the needle, measure its angle, and
 map that angle to the gauge's value range.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -1,6 +1,6 @@
 [project]
 name = "analog-dial-reader"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read an analog pressure gauge from a V4L2 camera using classical computer vision."
 readme = "README.md"
 requires-python = ">=3.11"
