@@ -126,3 +126,6 @@ uv run pytest
 The pure logic (angle→value mapping, needle detection against synthetic gauge
 images, geometry, smoothing, config round-trip) is unit-tested. The camera and GUI
 layers are thin and verified by running the app on a real device.
+
+GitHub Actions runs the same suite on every pull request and on pushes to `main`
+(`.github/workflows/tests.yml`).
