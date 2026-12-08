@@ -128,7 +128,7 @@ class ConfigStore:
         self._path = Path(path)
 
     @classmethod
-    def from_path(cls, path: str | Path) -> "ConfigStore":
+    def from_path(cls, path: str | Path) -> ConfigStore:
         """Load the config at ``path`` if present and usable, else start empty.
 
         An unusable file must not keep the server from starting: the web UI is

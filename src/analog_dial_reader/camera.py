@@ -6,6 +6,8 @@ rest of the application never touches OpenCV's capture API directly.
 
 from __future__ import annotations
 
+from typing import Self
+
 import cv2
 import numpy as np
 
@@ -26,7 +28,7 @@ class V4L2Camera:
         self.height = height
         self._cap: cv2.VideoCapture | None = None
 
-    def open(self) -> "V4L2Camera":
+    def open(self) -> V4L2Camera:
         cap = cv2.VideoCapture(self.device_index, cv2.CAP_V4L2)
         if not cap.isOpened():
             raise CameraError(
@@ -52,7 +54,7 @@ class V4L2Camera:
             self._cap.release()
             self._cap = None
 
-    def __enter__(self) -> "V4L2Camera":
+    def __enter__(self) -> Self:
         return self.open()
 
     def __exit__(self, *exc_info: object) -> None:

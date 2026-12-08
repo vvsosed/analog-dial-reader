@@ -80,7 +80,7 @@ class CalibrationConfig:
         path.write_text(json.dumps(asdict(self), indent=2) + "\n")
 
     @classmethod
-    def load(cls, path: str | Path = DEFAULT_CONFIG_PATH) -> "CalibrationConfig":
+    def load(cls, path: str | Path = DEFAULT_CONFIG_PATH) -> CalibrationConfig:
         """Load a config from ``path``.
 
         Raises ``FileNotFoundError`` if the file does not exist, and

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import cv2
 
+from . import overlay
 from .camera import V4L2Camera
 from .config import (
     DEFAULT_CONFIG_PATH,
@@ -22,7 +23,6 @@ from .config import (
 from .detector import detect_needle_angle
 from .geometry import point_to_angle
 from .pipeline import config_from_points, default_inner_radius
-from . import overlay
 
 _WINDOW = "calibrate - click: center, min tick, max tick (r=reset, q=quit)"
 _CLICK_LABELS = ["center", "min tick", "max tick"]
