@@ -159,6 +159,7 @@ def test_stop_leaves_a_stale_retained_reading_behind():
 
     topic, payload, qos, retain = client.publish_calls[-1]
     assert topic == _TOPIC
+    assert qos == 0
     assert retain is True
     assert json.loads(payload) == {
         "value": 4.2, "angle": None, "confidence": None,
