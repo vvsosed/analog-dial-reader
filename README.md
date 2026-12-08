@@ -99,6 +99,13 @@ If the broker is unreachable at startup or drops mid-run, the camera and
 HTTP API are unaffected — publishing is skipped (not queued) until the
 connection comes back on its own.
 
+The retained message never outlives the server as a "live" reading. On a clean
+shutdown one last message is published with `stale: true` (the value is kept).
+If the server disappears without one — crash, power loss, network — the broker
+publishes the registered last-will message instead: `stale: true` with
+`value: null`, once it notices the dead connection (within the MQTT keep-alive,
+60 s by default).
+
 ## How it works
 
 | Module        | Responsibility                                         |

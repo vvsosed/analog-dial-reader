@@ -21,12 +21,20 @@ class FakeMqttClient:
         self.connected = connected
         self.connect_calls: list[tuple[str, int]] = []
         self.publish_calls: list[tuple[str, str, int, bool]] = []
+        self.will_calls: list[tuple[str, str, int, bool]] = []
+        # Order of the calls whose sequence is part of the MQTT contract.
+        self.events: list[str] = []
         self.loop_started = False
         self.loop_stopped = False
         self.disconnected = False
 
+    def will_set(self, topic: str, payload: str, qos: int = 0, retain: bool = False) -> None:
+        self.will_calls.append((topic, payload, qos, retain))
+        self.events.append("will_set")
+
     def connect_async(self, host: str, port: int) -> None:
         self.connect_calls.append((host, port))
+        self.events.append("connect_async")
 
     def loop_start(self) -> None:
         self.loop_started = True
@@ -36,12 +44,14 @@ class FakeMqttClient:
 
     def disconnect(self) -> None:
         self.disconnected = True
+        self.events.append("disconnect")
 
     def is_connected(self) -> bool:
         return self.connected
 
     def publish(self, topic: str, payload: str, qos: int = 0, retain: bool = False) -> None:
         self.publish_calls.append((topic, payload, qos, retain))
+        self.events.append("publish")
 
 
 def _seeded_state() -> GaugeState:
@@ -109,6 +119,53 @@ def test_stop_tears_down_client():
 
     assert client.loop_stopped is True
     assert client.disconnected is True
+
+
+def test_registers_a_stale_last_will_before_connecting():
+    # If the process dies without a clean shutdown, the broker publishes the
+    # will in place of the retained reading. It has to be registered before
+    # the connection is made, and it cannot know the last value.
+    client = FakeMqttClient(connected=True)
+    publisher = MqttPublisher(
+        _seeded_state(), host="localhost", port=1883,
+        topic=_TOPIC, interval=0.02, client=client,
+    )
+    publisher.start()
+    publisher.stop()
+
+    assert len(client.will_calls) == 1
+    topic, payload, qos, retain = client.will_calls[0]
+    assert topic == _TOPIC
+    assert qos == 0
+    assert retain is True
+    assert json.loads(payload) == {
+        "value": None, "angle": None, "confidence": None,
+        "stale": True, "timestamp": 0.0, "frame_seq": 0,
+    }
+    assert client.events.index("will_set") < client.events.index("connect_async")
+
+
+def test_stop_leaves_a_stale_retained_reading_behind():
+    # After a clean shutdown the retained message must not keep announcing the
+    # last reading as live to whoever subscribes next.
+    client = FakeMqttClient(connected=True)
+    publisher = MqttPublisher(
+        _seeded_state(), host="localhost", port=1883,
+        topic=_TOPIC, interval=0.02, client=client,
+    )
+    publisher.start()
+    time.sleep(0.05)
+    publisher.stop()
+
+    topic, payload, qos, retain = client.publish_calls[-1]
+    assert topic == _TOPIC
+    assert qos == 0
+    assert retain is True
+    assert json.loads(payload) == {
+        "value": 4.2, "angle": None, "confidence": None,
+        "stale": True, "timestamp": 1.0, "frame_seq": 3,
+    }
+    assert client.events[-2:] == ["publish", "disconnect"]
 
 
 def test_start_is_idempotent():
