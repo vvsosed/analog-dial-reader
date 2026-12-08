@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from .config import DEFAULT_CONFIG_PATH
+from .config import DEFAULT_CONFIG_PATH, ConfigError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -50,6 +50,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
 
+    # Imported here, like the commands themselves, so build_parser() stays
+    # free of OpenCV.
+    from .camera import CameraError
+
+    # A missing camera or an unusable calibration is something the user can
+    # fix, so it gets one line on stderr and a failing exit status rather
+    # than a traceback.
+    try:
+        _dispatch(args)
+    except (ConfigError, CameraError) as exc:
+        raise SystemExit(f"error: {exc}") from None
+
+
+def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "calibrate":
         from .calibrate import run_calibration
 
@@ -57,7 +71,13 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "run":
         from .app import run
 
-        run(args.config)
+        try:
+            run(args.config)
+        except FileNotFoundError:
+            raise SystemExit(
+                f"error: no calibration file at {args.config} "
+                "(create one with `dial-reader calibrate` or `dial-reader serve`)"
+            ) from None
     elif args.command == "serve":
         from .server.runner import serve
 

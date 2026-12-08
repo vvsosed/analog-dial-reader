@@ -148,11 +148,17 @@ class CaptureWorker:
 
                 jpeg = _encode(frame)
                 overlay_jpeg = None
-                if config is not None and self._state.overlay_wanted():
-                    drawn = overlay.draw(
-                        frame, config, angle=angle, value=value, stale=stale
-                    )
-                    overlay_jpeg = _encode(drawn)
+                if self._state.overlay_wanted():
+                    if config is None:
+                        # Nothing to draw before the first calibration, but
+                        # whoever watches the overlay stream (the Live tab)
+                        # still needs to see the camera.
+                        overlay_jpeg = jpeg
+                    else:
+                        drawn = overlay.draw(
+                            frame, config, angle=angle, value=value, stale=stale
+                        )
+                        overlay_jpeg = _encode(drawn)
 
                 reading = Reading(
                     value=value,

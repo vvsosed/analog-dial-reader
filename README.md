@@ -38,7 +38,8 @@ The server owns the camera and runs the detection loop on a background thread; t
 browser only talks to its HTTP API. Open the URL and use the three tabs:
 
 - **Live** — the annotated feed plus the current value, confidence, and a
-  live/stale indicator.
+  live/stale indicator. Until the gauge is calibrated it shows the plain camera
+  feed.
 - **Calibrate** — click the **center**, **min tick**, then **max tick** directly on
   the feed, fill in the values/polarity/sweep form, and save. The new calibration is
   applied immediately and persisted to `config/calibration.json`.
